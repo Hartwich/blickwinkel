@@ -312,7 +312,7 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
     const layout = el("div", "bw-shell");
     const top = el("header", "bw-top");
     const brand = el("div", "bw-brand");
-    brand.append(el("span", "bw-mark", "b"), el("span", undefined, "BLICKWINKEL"));
+    brand.append(el("span", "bw-mark", en ? "p" : "b"), el("span", undefined, en ? "PERSPECTIVES" : "BLICKWINKEL"));
     const round = el("div", "bw-round");
     round.append(document.createTextNode(en ? "ROUND" : "RUNDE"));
     const roundNumber = el("b", undefined, `${Math.max(0, Math.min((state?.roundIndex ?? 0) + 1, state?.rounds?.length ?? 1)).toString().padStart(2, "0")} / ${state?.rounds?.length ?? 10}`);

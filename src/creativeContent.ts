@@ -1,3 +1,4 @@
+import { localizeCategory } from "./categoryText.js";
 import type { SupportedLanguage } from "@open-party-lab/game-core";
 
 export type CreativeTask = {
@@ -101,7 +102,7 @@ export function getCreativeTasks(language: SupportedLanguage, includeAdult = fal
   return [...rows, ...(includeAdult ? adultRows : [])].map(([kind, category, de, en, id]) => ({
     id,
     kind,
-    category,
+    category: localizeCategory(category, language),
     prompt: english ? en : de,
     ...(id === "draw-one-stroke" ? { maxStrokes: 1 as const } : {}),
     ...(id === "draw-two-strokes" ? { maxStrokes: 2 as const } : {}),

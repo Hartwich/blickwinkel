@@ -1,7 +1,9 @@
+import { blickwinkelText } from "./catalogText.js";
 import type { GameManifest } from "@open-party-lab/game-core";
 
 export const blickwinkelManifest = {
   id: "blickwinkel",
+  translations: blickwinkelText,
   displayName: "Blickwinkel",
   description: "Wie gut kennt ihr euch? Stimmt ab, schreibt Antworten, macht Fotos und zeichnet auf Bildern.",
   minPlayers: 1,

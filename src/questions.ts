@@ -1,3 +1,4 @@
+import { localizeCategory } from "./categoryText.js";
 import type { SupportedLanguage } from "@open-party-lab/game-core";
 import type { BlickwinkelRound } from "./protocol.js";
 
@@ -106,12 +107,12 @@ export function getBlickwinkelQuestions(language: SupportedLanguage, includeAdul
   const standard: BlickwinkelRound[] = rows.map(([category, de, en], index) => ({
     id: `blickwinkel-${index + 1}`,
     kind: "pick",
-    category,
+    category: localizeCategory(category, language),
     prompt: language === "en" ? en : de
   }));
   if (!includeAdult) return standard;
   return [...standard, ...adultRows.map(([category, de, en], index): BlickwinkelRound => ({
-    id: `blickwinkel-adult-${index + 1}`, kind: "pick", category,
+    id: `blickwinkel-adult-${index + 1}`, kind: "pick", category: localizeCategory(category, language),
     prompt: language === "en" ? en : de, adultOnly: true
   }))];
 }

@@ -450,10 +450,10 @@ export const serverGame: ServerGame<BlickwinkelState, BlickwinkelInput, Blickwin
     return state.phase === "locked";
   },
 
-  buildScore(state): ScoreEntry[] {
+  buildScore(state, context): ScoreEntry[] {
     return Object.entries(state.totals)
       .filter(([, delta]) => delta > 0)
-      .map(([playerId, delta]) => ({ playerId, delta, reason: "Blickwinkel" }));
+      .map(([playerId, delta]) => ({ playerId, delta, reason: context.language === "en" ? "Perspectives" : "Blickwinkel" }));
   },
 
   toPublicState(state, context) {
