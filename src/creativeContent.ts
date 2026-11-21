@@ -97,13 +97,36 @@ const adultRows: readonly TaskRow[] = [
   ["text", "Ü18", "Erfindet einen peinlichen Betreff für eine dienstliche E-Mail, die versehentlich zum Sexting wird.", "Invent an embarrassing subject line for a work email that accidentally turns into sexting.", "text-adult-email"]
 ];
 
+const translatedTasks: Readonly<Record<string, Readonly<Record<"es" | "fr" | "pt-BR", string>>>> = {
+  "text-way": { es: "Escriban un pie de foto para el momento en que el grupo descubre que nadie sabe el camino.", fr: "Écrivez une légende pour le moment où le groupe réalise que personne ne connaît le chemin.", "pt-BR": "Criem uma legenda para a hora em que a galera percebe que ninguém sabe o caminho." },
+  "text-snack-movie": { es: "Inventen un título dramático de película para el último bocadillo que compartieron.", fr: "Inventez un titre de film dramatique pour votre dernier snack partagé.", "pt-BR": "Inventem um título dramático de filme para o último petisco que dividiram." },
+  "text-group-slogan": { es: "Escriban un eslogan para la habilidad más sorprendente de su grupo.", fr: "Écrivez un slogan pour le talent le plus surprenant de votre groupe.", "pt-BR": "Criem um slogan para a habilidade mais surpreendente da galera." },
+  "text-tuesday": { es: "En una frase, cuenten cómo un martes normal se convirtió en una aventura.", fr: "En une phrase, racontez comment un mardi ordinaire est devenu une aventure.", "pt-BR": "Em uma frase, contem como uma terça-feira comum virou uma aventura." },
+  "text-imaginary-pet": { es: "Pónganle nombre a la mascota imaginaria del grupo y descríbanla brevemente.", fr: "Donnez un nom à l’animal imaginaire du groupe et décrivez-le brièvement.", "pt-BR": "Deem um nome para o bichinho imaginário da galera e descrevam sua personalidade." },
+  "text-late-excuse": { es: "Inventen la excusa más encantadora para llegar cinco minutos tarde.", fr: "Inventez l’excuse la plus charmante pour avoir cinq minutes de retard.", "pt-BR": "Inventem uma desculpa bem charmosa para chegar cinco minutos atrasados." },
+  "text-holiday": { es: "¿Qué festividad totalmente innecesaria debería inventar el grupo? Basta una frase.", fr: "Quelle fête complètement inutile votre groupe devrait-il inventer ? Une phrase suffit.", "pt-BR": "Que feriado totalmente desnecessário a galera deveria inventar? Uma frase basta." },
+  "photo-surprise": { es: "Tómense una selfi amistosa con su mejor cara de sorpresa.", fr: "Prenez un selfie sympa avec votre meilleure expression de surprise.", "pt-BR": "Tirem uma selfie divertida com a melhor cara de surpresa." },
+  "photo-useful": { es: "Fotografíen un objeto cercano que ya haya sido útil hoy.", fr: "Photographiez un objet à portée de main qui vous a déjà servi aujourd’hui.", "pt-BR": "Fotografem um objeto por perto que já tenha sido útil hoje." },
+  "photo-colour": { es: "Busquen y fotografíen algo cercano de su color favorito.", fr: "Trouvez et photographiez quelque chose à proximité de votre couleur préférée.", "pt-BR": "Encontrem e fotografem algo por perto da sua cor favorita." },
+  "photo-museum": { es: "Coloquen dos objetos cotidianos e inofensivos como una obra de museo y tómenles una foto.", fr: "Disposez deux objets du quotidien sans danger comme une œuvre de musée, puis photographiez-les.", "pt-BR": "Organizem dois objetos comuns e inofensivos como uma obra de museu e tirem uma foto." },
+  "draw-one-stroke": { es: "Dibujen una mascota nueva para el grupo usando exactamente un trazo.", fr: "Dessinez un nouvel animal de compagnie pour le groupe en un seul trait.", "pt-BR": "Desenhem um bichinho novo para a galera usando exatamente um traço." },
+  "draw-two-strokes": { es: "Dibujen un peinado nuevo y gracioso usando como máximo dos trazos.", fr: "Dessinez une nouvelle coiffure amusante en deux traits maximum.", "pt-BR": "Desenhem um penteado novo e engraçado usando no máximo dois traços." },
+  "text-adult-manual": { es: "Inventen la peor frase de charla sexual que suene como un manual de instrucciones.", fr: "Inventez la pire phrase de drague sexuelle qui ressemble à un mode d’emploi.", "pt-BR": "Inventem a pior frase de sacanagem que pareça um manual de instruções." },
+  "text-adult-review": { es: "Escriban una reseña de cinco estrellas exageradísima para una aventura de una noche.", fr: "Écrivez un avis cinq étoiles complètement excessif sur une aventure d’un soir.", "pt-BR": "Escrevam uma avaliação cinco estrelas exageradíssima para um caso de uma noite." },
+  "text-adult-gadget": { es: "Pónganle un nombre a un juguete sexual como si fuera un electrodoméstico nuevo.", fr: "Donnez à un sextoy un nom qui pourrait être celui d’un nouvel appareil de cuisine.", "pt-BR": "Deem um nome para um brinquedo sexual como se fosse um eletrodoméstico novo." },
+  "text-adult-condom": { es: "Escriban el eslogan para un condón con una función adicional totalmente innecesaria.", fr: "Écrivez le slogan d’un préservatif avec une option supplémentaire complètement inutile.", "pt-BR": "Criem o slogan de uma camisinha com um recurso extra totalmente desnecessário." },
+  "text-adult-email": { es: "Inventen un asunto vergonzoso para un correo de trabajo que se convierte por error en sexting.", fr: "Inventez un objet gênant pour un courriel professionnel qui devient du sexting par erreur.", "pt-BR": "Inventem um assunto constrangedor para um e-mail de trabalho que vira sexting por engano." }
+};
+
 export function getCreativeTasks(language: SupportedLanguage, includeAdult = false): CreativeTask[] {
-  const english = language === "en";
-  return [...rows, ...(includeAdult ? adultRows : [])].map(([kind, category, de, en, id]) => ({
+  return [...rows, ...(includeAdult ? adultRows : [])].flatMap(([kind, category, de, en, id]) => {
+    const prompt = language === "en" ? en : language === "de" ? de : translatedTasks[id]?.[language];
+    if (!prompt) return [];
+    return [{
     id,
     kind,
     category: localizeCategory(category, language),
-    prompt: english ? en : de,
+    prompt,
     ...(id === "draw-one-stroke" ? { maxStrokes: 1 as const } : {}),
     ...(id === "draw-two-strokes" ? { maxStrokes: 2 as const } : {}),
     ...(id.startsWith("draw-other-") ? { useOtherAvatar: true } : {}),
@@ -111,5 +134,6 @@ export function getCreativeTasks(language: SupportedLanguage, includeAdult = fal
     ...(photoRemixIds.has(id) ? { requirePhoto: true } : {}),
     ...(id.startsWith("draw-replay-") ? { requirePhoto: true, useRoundPhoto: true } : {}),
     ...(id.startsWith("text-adult-") ? { adultOnly: true } : {}),
-  }));
+  }];
+  });
 }

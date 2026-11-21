@@ -1,9 +1,10 @@
-import type { HostGame, HostGameStateSource } from "@open-party-lab/game-core";
+import { normalizeLanguage, type HostGame, type HostGameStateSource, type SupportedLanguage } from "@open-party-lab/game-core";
+import { blickwinkelHostText, type BlickwinkelHostText } from "./hostText.js";
 import { blickwinkelManifest } from "../manifest.js";
 
 interface HostStateLike {
   game?: { phase?: string; roundNumber?: number; state?: unknown; updatedAt?: number } | null;
-  room?: { language?: "de" | "en" } | null;
+  room?: { language?: SupportedLanguage } | null;
 }
 interface HostRound { id: string; kind: "pick" | "text" | "photo" | "draw"; category: string; prompt: string; useOtherAvatar?: boolean; useOwnAvatar?: boolean; }
 interface HostEntry { id: string; label: string; text?: string; media?: string; votes?: number; authorName?: string; authorId?: string; }
@@ -71,14 +72,14 @@ function gridShape(count: number): { columns: number; rows: number } {
   return { columns, rows: Math.max(1, Math.ceil(count / columns)) };
 }
 
-function entryCard(entry: HostEntry, en: boolean, index: number, avatar?: string): HTMLElement {
+function entryCard(entry: HostEntry, text: BlickwinkelHostText, index: number, avatar?: string): HTMLElement {
   const card = el("article", "bw-entry");
   card.style.setProperty("--i", String(index));
   card.style.setProperty("--tilt", "0deg");
   const media = safePhoto(entry.media);
   if (media) {
     const image = el("img"); image.src = media;
-    image.alt = en ? "Player photo or drawing" : "Foto oder Zeichnung eines Spielers";
+    image.alt = text.photoOrDrawing;
     card.append(image);
   } else card.append(el("div", "bw-entry__text", entry.text ?? entry.label));
   const author = el("div", "bw-entry__author");
@@ -89,14 +90,14 @@ function entryCard(entry: HostEntry, en: boolean, index: number, avatar?: string
   return card;
 }
 
-function voteCard(entry: HostEntry, avatar: string | undefined, en: boolean, index: number, winner = false, points = 0): HTMLElement {
+function voteCard(entry: HostEntry, avatar: string | undefined, text: BlickwinkelHostText, index: number, winner = false, points = 0): HTMLElement {
   const media = safePhoto(entry.media);
   const card = el("article", `bw-vote-card${media ? " is-image" : ""}${winner ? " is-winner" : ""}`);
   card.style.setProperty("--i", String(index));
   const answer = el("div", "bw-vote-answer");
   if (media) {
     const image = el("img", "bw-vote-media"); image.src = media;
-    image.alt = en ? "Submitted photo or drawing" : "Eingereichtes Foto oder Bild";
+    image.alt = text.entryMedia;
     answer.append(image);
     card.append(el("strong", "bw-vote-image-name", entry.authorName ?? entry.label), answer);
   } else {
@@ -108,7 +109,7 @@ function voteCard(entry: HostEntry, avatar: string | undefined, en: boolean, ind
     card.append(identity, answer);
   }
   if (winner) {
-    card.append(el("span", "bw-winner-seal", `${en ? "WINNER" : "GEWINNT"}${points > 0 ? ` · +${points}` : ""}`));
+    card.append(el("span", "bw-winner-seal", `${text.winner}${points > 0 ? ` · +${points}` : ""}`));
     const firework = el("div", "bw-firework");
     firework.setAttribute("aria-hidden", "true");
     for (let spark = 0; spark < 14; spark += 1) {
@@ -125,7 +126,7 @@ function voteCard(entry: HostEntry, avatar: string | undefined, en: boolean, ind
   return card;
 }
 
-function voteGrid(state: Partial<HostGameState>, en: boolean, reveal: boolean): HTMLElement {
+function voteGrid(state: Partial<HostGameState>, text: BlickwinkelHostText, reveal: boolean): HTMLElement {
   const entries = state.entries ?? [];
   const { columns, rows } = gridShape(entries.length);
   const grid = el("div", `bw-vote-grid${reveal ? " is-reveal" : ""}${rows >= 3 ? " is-dense" : ""}`);
@@ -134,7 +135,7 @@ function voteGrid(state: Partial<HostGameState>, en: boolean, reveal: boolean): 
   grid.style.setProperty("--vote-grid-height", entries.length <= 4 ? "520px" : entries.length <= 9 ? "660px" : "100%");
   grid.style.setProperty("--vote-photo-size", entries.length >= 13 ? "64px" : entries.length >= 10 ? "78px" : entries.length >= 7 ? "92px" : entries.length >= 5 ? "108px" : "150px");
   const avatars = new Map((state.playerNames ?? []).map(({ id, avatar }) => [id, avatar]));
-  entries.forEach((entry, index) => grid.append(voteCard(entry, avatars.get(entry.authorId ?? ""), en, index,
+  entries.forEach((entry, index) => grid.append(voteCard(entry, avatars.get(entry.authorId ?? ""), text, index,
     reveal && (state.winnerIds ?? []).includes(entry.id), state.roundScores?.[entry.authorId ?? ""] ?? 0)));
   return grid;
 }
@@ -143,10 +144,10 @@ function roundWinnerPlayers(state: Partial<HostGameState>): Set<string> {
   return new Set(Object.entries(state.roundScores ?? {}).filter(([, points]) => points > 0).map(([id]) => id));
 }
 
-function scoreboardNode(state: Partial<HostGameState>, en: boolean, final = false): HTMLElement {
+function scoreboardNode(state: Partial<HostGameState>, text: BlickwinkelHostText, final = false): HTMLElement {
   const board = el("section", "bw-scoreboard bw-score-scene");
-  board.append(el("p", "bw-kicker", final ? (en ? "FINAL SCORES" : "ENDSTAND") : (en ? "CURRENT SCORES" : "AKTUELLER PUNKTESTAND")),
-    el("h1", undefined, final ? (en ? "Your final scores" : "Euer Endstand") : (en ? "Here’s where everyone stands" : "So steht es gerade")));
+  board.append(el("p", "bw-kicker", final ? (text.finalScore) : (text.currentScore)),
+    el("h1", undefined, final ? (text.finalTitle) : (text.currentTitle)));
   const players = [...(state.playerNames ?? [])].sort((a, b) =>
     (state.totals?.[b.id] ?? 0) - (state.totals?.[a.id] ?? 0) || a.name.localeCompare(b.name));
   const grid = el("div", "bw-score-polaroids");
@@ -163,10 +164,10 @@ function scoreboardNode(state: Partial<HostGameState>, en: boolean, final = fals
     board.classList.add("has-awards");
     const winner = players.find(({ id }) => roundWinners.has(id));
     const points = winner ? state.roundScores?.[winner.id] ?? 0 : 0;
-    const pointsText = `${points} ${en ? (points === 1 ? "point" : "points") : (points === 1 ? "Punkt" : "Punkte")}`;
-    board.append(el("p", "bw-score-award", !winner ? (en ? "No points this round" : "Diesmal keine Punkte")
+    const pointsText = `${points} ${text.points(points)}`;
+    board.append(el("p", "bw-score-award", !winner ? (text.noPoints)
       : roundWinners.size === 1 ? `${winner.name} +${pointsText}`
-      : en ? `Shared win · +${pointsText} each` : `Geteilter Sieg · jeweils +${pointsText}`));
+      : text.sharedWin(pointsText)));
   }
   players.forEach((player, index) => {
     const medal = index < 3 ? (["gold", "silver", "bronze"] as const)[index] : undefined;
@@ -191,12 +192,12 @@ function scoreboardNode(state: Partial<HostGameState>, en: boolean, final = fals
         coins.append(coin);
       }
       const award = el("strong", "bw-score-gain", `+${gain}`);
-      award.setAttribute("aria-label", `${player.name}: +${gain} ${en ? (gain === 1 ? "point" : "points") : (gain === 1 ? "Punkt" : "Punkte")}`);
+      award.setAttribute("aria-label", `${player.name}: +${gain} ${text.points(gain)}`);
       card.append(coins, award);
     }
     const caption = el("div", "bw-score-caption");
     caption.append(el("span", "bw-score-rank", `${index + 1}.`), el("strong", "bw-score-name", player.name),
-      el("b", "bw-score-points", `${state.totals?.[player.id] ?? 0} ${en ? "pts" : "Pkt."}`));
+      el("b", "bw-score-points", `${state.totals?.[player.id] ?? 0} ${text.pts}`));
     card.append(caption); grid.append(card);
   });
   board.append(grid);
@@ -289,13 +290,15 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
     current = appState;
     const state = (appState?.game?.state ?? {}) as Partial<HostGameState>;
     const stage = state.stage ?? "finished";
-    const en = appState?.room?.language === "en";
-    const sceneKey = `${appState?.game?.roundNumber}:${appState?.game?.phase}:${stage}:${state.roundIndex}:${state.round?.id}:${state.showcaseIndex}:${en}`;
+    const language = normalizeLanguage(appState?.room?.language);
+    const text = blickwinkelHostText[language];
+    const name = blickwinkelManifest.translations[language].displayName;
+    const sceneKey = `${appState?.game?.roundNumber}:${appState?.game?.phase}:${stage}:${state.roundIndex}:${state.round?.id}:${state.showcaseIndex}:${language}`;
     if (sceneKey === animationSceneKey && sameSceneContent(displayedState, state)) {
       displayedState = state;
       const progress = root.querySelector<HTMLElement>(".bw-progress");
       const count = state.submittedCount ?? 0, total = state.playerNames?.length ?? 0;
-      if (progress) progress.textContent = `${count} / ${total}${stage === "vote" ? (en ? " votes" : " Stimmen") : stage === "submit" ? (en ? " in" : " abgegeben") : ""}`;
+      if (progress) progress.textContent = `${count} / ${total}${stage === "vote" ? (` ${text.votes}`) : stage === "submit" ? (` ${text.submitted}`) : ""}`;
       root.querySelector<HTMLElement>(".bw-progressbar i")?.style.setProperty("--done", `${total ? Math.min(100, count / total * 100) : 0}%`);
       updateClock(); return;
     }
@@ -312,28 +315,28 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
     const layout = el("div", "bw-shell");
     const top = el("header", "bw-top");
     const brand = el("div", "bw-brand");
-    brand.append(el("span", "bw-mark", en ? "p" : "b"), el("span", undefined, en ? "PERSPECTIVES" : "BLICKWINKEL"));
+    brand.append(el("span", "bw-mark", name.charAt(0).toLocaleLowerCase(language)), el("span", undefined, name.toLocaleUpperCase(language)));
     const round = el("div", "bw-round");
-    round.append(document.createTextNode(en ? "ROUND" : "RUNDE"));
+    round.append(document.createTextNode(text.round));
     const roundNumber = el("b", undefined, `${Math.max(0, Math.min((state?.roundIndex ?? 0) + 1, state?.rounds?.length ?? 1)).toString().padStart(2, "0")} / ${state?.rounds?.length ?? 10}`);
     round.append(roundNumber);
     top.append(brand, round);
     const body = el("section", "bw-body");
     if (!state?.round && stage !== "finished") {
       const intro = el("div", "bw-complete");
-      intro.append(el("h1", undefined, en ? "Your people. Your perspective." : "Eure Leute. Euer Blickwinkel."),
-        el("p", undefined, en ? "Vote, write, take photos and draw. Every perspective counts." : "Stimmt ab, schreibt, fotografiert und zeichnet. Jede Perspektive zählt."));
+      intro.append(el("h1", undefined, text.intro),
+        el("p", undefined, text.howTo));
       body.append(intro);
     } else if (stage === "finished") {
-      body.append(scoreboardNode(state, en, true));
+      body.append(scoreboardNode(state, text, true));
     } else if (stage === "showcase") {
       const entry = state.entries?.[state.showcaseIndex ?? 0];
       const presentation = el("section", "bw-presentation");
-      presentation.append(el("p", "bw-kicker", `${en ? "ENTRY" : "ERGEBNIS"} ${(state.showcaseIndex ?? 0) + 1} / ${state.entries?.length ?? 0}`));
+      presentation.append(el("p", "bw-kicker", `${text.entry} ${(state.showcaseIndex ?? 0) + 1} / ${state.entries?.length ?? 0}`));
       const feature = el("div", "bw-feature");
       if (entry) {
         const media = safePhoto(entry.media);
-        if (media) { const image = el("img", "bw-art"); image.src = media; image.alt = en ? "Submission" : "Einsendung"; feature.append(image); }
+        if (media) { const image = el("img", "bw-art"); image.src = media; image.alt = text.submission; feature.append(image); }
         else feature.append(el("div", `bw-feature-text ${(entry.text?.length ?? 0) > 80 ? "is-long" : ""}`, entry.text ?? entry.label));
         const author = el("div", "bw-feature-author");
         const player = state.playerNames?.find(({ id }) => id === entry.authorId);
@@ -352,50 +355,48 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
       grid.style.setProperty("--rows", String(rows));
       grid.style.setProperty("--portrait-size", count >= 13 ? "38px" : count >= 10 ? "46px" : count >= 7 ? "56px" : count >= 5 ? "68px" : "86px");
       grid.style.setProperty("--footer-size", count >= 13 ? "48px" : count >= 10 ? "56px" : count >= 7 ? "66px" : count >= 5 ? "78px" : "98px");
-      (state.entries ?? []).forEach((entry, index) => grid.append(entryCard(entry, en, index,
+      (state.entries ?? []).forEach((entry, index) => grid.append(entryCard(entry, text, index,
         state.playerNames?.find(({ id }) => id === entry.authorId)?.avatar)));
       gallery.append(grid); body.append(gallery);
       playCue(`gallery:${state.roundIndex}`, "gallery");
     } else if (stage === "vote") {
       const wait = el("section", "bw-vote-wait is-vote");
-      wait.append(el("p", "bw-kicker", en ? "YOUR VOTE" : "EURE STIMME"),
-        el("h1", undefined, en ? "Which entry wins?" : "Welches Ergebnis gewinnt?"));
-      wait.append(voteGrid(state, en, false), el("p", "bw-progress", `${state.submittedCount ?? 0} / ${state.playerNames?.length ?? 0} ${en ? "votes" : "Stimmen"}`));
+      wait.append(el("p", "bw-kicker", text.yourVote),
+        el("h1", undefined, text.whichWins));
+      wait.append(voteGrid(state, text, false), el("p", "bw-progress", `${state.submittedCount ?? 0} / ${state.playerNames?.length ?? 0} ${text.votes}`));
       body.append(wait);
     } else if (stage === "winner") {
       const reveal = el("section", "bw-vote-wait is-winner-scene");
       const winnerCount = state.winnerIds?.length ?? 0;
-      reveal.append(el("p", "bw-kicker", en ? "THE RESULT" : "DIE ENTSCHEIDUNG"),
-        el("h1", undefined, winnerCount === 0 ? (en ? "No entry this time" : "Diesmal kein Ergebnis") : winnerCount > 1 ? (en ? "The winning entries" : "Diese Ergebnisse gewinnen") : (en ? "The winning entry" : "Dieses Ergebnis gewinnt")),
-        voteGrid(state, en, true));
+      reveal.append(el("p", "bw-kicker", text.result),
+        el("h1", undefined, winnerCount === 0 ? (text.noEntry) : winnerCount > 1 ? (text.winners) : (text.winningEntry)),
+        voteGrid(state, text, true));
       body.append(reveal);
       if (winnerCount) playCue(`winner:${state.roundIndex}`, "winner");
     } else if (stage === "scoreboard") {
-      body.append(scoreboardNode(state, en));
+      body.append(scoreboardNode(state, text));
       if (roundWinnerPlayers(state).size) playCue(`scoreboard:${state.roundIndex}`, "coins", Math.max(0, ...Object.values(state.roundScores ?? {})));
     } else if (stage === "countdown") {
       const next = el("section", "bw-vote-wait");
-      next.append(el("p", "bw-kicker", en ? "NEXT TASK" : "NÄCHSTE AUFGABE"), el("h1", undefined, (state.roundIndex ?? 0) < 0 ? (en ? "Here we go!" : "Los geht’s!") : (en ? "Ready for the next one?" : "Bereit für die nächste Aufgabe?")));
-      const clock = el("div", "bw-clock"); clock.append(el("strong", undefined, "3"), el("span", undefined, en ? "SECONDS" : "SEKUNDEN")); next.append(clock);
+      next.append(el("p", "bw-kicker", text.next), el("h1", undefined, (state.roundIndex ?? 0) < 0 ? (text.go) : (text.ready)));
+      const clock = el("div", "bw-clock"); clock.append(el("strong", undefined, "3"), el("span", undefined, text.seconds)); next.append(clock);
       body.append(next);
     } else if (stage === "avatar") {
       const intro = el("section", "bw-vote-wait");
-      intro.append(el("p", "bw-kicker", en ? "YOUR CHARACTER" : "EUER CHARAKTER"),
-        el("h1", undefined, en ? "Your first character selfie" : "Euer erstes Charakterselfie"),
-        el("p", undefined, en ? "Take your character photo on your phone." : "Macht euer Charakterfoto auf dem Handy."),
+      intro.append(el("p", "bw-kicker", text.yourCharacter),
+        el("h1", undefined, text.selfie),
+        el("p", undefined, text.takePhoto),
         el("p", "bw-progress", `${state.submittedCount ?? 0} / ${state.playerNames?.length ?? 0}`));
       body.append(intro);
     } else {
       const main = el("div", "bw-main");
-      main.append(el("p", "bw-kicker", en ? "YOUR GROUP, YOUR ANSWERS" : "EURE RUNDE, EURE ANTWORTEN"), el("h1", "bw-prompt", state?.round?.prompt ?? ""));
+      main.append(el("p", "bw-kicker", text.answers), el("h1", "bw-prompt", state?.round?.prompt ?? ""));
       if (state?.round?.useOtherAvatar || state?.round?.useOwnAvatar) {
-        main.append(el("p", "bw-remix-note", en
-          ? "After the vote, your edited selfie becomes that person's new character photo."
-          : "Nach der Abstimmung wird das bearbeitete Selfie zum neuen Charakterbild der Person."));
+        main.append(el("p", "bw-remix-note", text.remix));
       }
       const side = el("aside", "bw-side");
-      const clock = el("div", "bw-clock"); clock.append(el("strong", undefined, "—"), el("span", undefined, en ? "SECONDS" : "SEKUNDEN"));
-      const info = el("div"); const count = el("p", "bw-progress", `${state?.submittedCount ?? 0} / ${state?.playerNames?.length ?? 0} ${en ? "in" : "abgegeben"}`);
+      const clock = el("div", "bw-clock"); clock.append(el("strong", undefined, "—"), el("span", undefined, text.seconds));
+      const info = el("div"); const count = el("p", "bw-progress", `${state?.submittedCount ?? 0} / ${state?.playerNames?.length ?? 0} ${text.submitted}`);
       const bar = el("div", "bw-progressbar"); const fill = el("i"); const total = state?.playerNames?.length ?? 0; fill.style.setProperty("--done", `${total ? Math.min(100, (state?.submittedCount ?? 0) / total * 100) : 0}%`); bar.append(fill); info.append(count, bar); side.append(clock, info);
       body.append(main, side);
       const roster = el("footer", "bw-roster"); (state?.playerNames ?? []).forEach((player, index) => { const chip = el("span", "bw-player"); chip.style.setProperty("--i", String(index)); chip.append(avatarNode(player.avatar, player.name), document.createTextNode(player.name)); roster.append(chip); });

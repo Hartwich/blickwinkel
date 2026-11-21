@@ -4,7 +4,8 @@ import {
   transitionRoundState,
   type ScoreEntry,
   type ServerGame,
-  type ServerGameContext
+  type ServerGameContext,
+  type SupportedLanguage
 } from "@open-party-lab/game-core";
 import { blickwinkelManifest } from "../manifest.js";
 import { getCreativeTasks } from "../creativeContent.js";
@@ -18,6 +19,9 @@ import type {
   BlickwinkelState,
   BlickwinkelTaskKind
 } from "../protocol.js";
+
+const localized = (language: SupportedLanguage, de: string, en: string, es: string, fr: string, ptBR: string) =>
+  ({ de, en, es, fr, "pt-BR": ptBR })[language];
 
 const roundKinds: readonly BlickwinkelTaskKind[] = [
   "pick", "text", "photo", "draw", "pick", "draw", "text", "pick", "photo", "draw", "pick", "draw"
@@ -155,7 +159,7 @@ function showScoreboard(
     roundScores: deltas,
     totals,
     submittedCount: Object.keys(state.ballotsByPlayer).length || Object.keys(state.submissionsByPlayer).length,
-    message: context.language === "en" ? "Here are the current scores." : "Das ist der aktuelle Punktestand."
+    message: localized(context.language, "Das ist der aktuelle Punktestand.", "Here are the current scores.", "Este es el marcador actual.", "Voici le classement actuel.", "Este é o placar atual.")
   }, "scoreboard", context, scoreboardMs);
 }
 
@@ -200,7 +204,7 @@ function prepareCreativeShowcase(state: BlickwinkelState, context: ServerGameCon
     ballotsByPlayer: {},
     submittedCount: 0,
     showcaseIndex: 0,
-    message: context.language === "en" ? "Watch every entry on the shared screen." : "Seht euch jede Einsendung auf dem Hauptbildschirm an."
+    message: localized(context.language, "Seht euch jede Einsendung auf dem Hauptbildschirm an.", "Watch every entry on the shared screen.", "Miren cada respuesta en la pantalla compartida.", "Regardez chaque réponse sur l’écran partagé.", "Acompanhem cada resposta na tela compartilhada.")
   };
   return stageState(next, entries.length ? "showcase" : "gallery", context, entries.length ? showcaseMs : galleryMs);
 }
@@ -270,7 +274,7 @@ export const serverGame: ServerGame<BlickwinkelState, BlickwinkelInput, Blickwin
     return {
       ...createBaseRoundState("round_intro", context.now, {
         durationMs: roundPhaseDurations.roundIntroMs,
-        message: context.language === "en" ? "How well do you know one another?" : "Wie gut kennt ihr euch?"
+        message: localized(context.language, "Wie gut kennt ihr euch?", "How well do you know one another?", "¿Qué tanto se conocen?", "Vous vous connaissez bien ?", "Quanto vocês se conhecem?")
       }),
       stage: "avatar",
       rounds: [],
@@ -319,7 +323,7 @@ export const serverGame: ServerGame<BlickwinkelState, BlickwinkelInput, Blickwin
       showcaseIndex: 0
     }, "playing", context.now, {
       startedAt: context.now,
-      message: context.language === "en" ? "Take your character selfie." : "Macht zuerst euer Charakterfoto."
+      message: localized(context.language, "Macht zuerst euer Charakterfoto.", "Take your character selfie.", "Tómate una selfi de personaje.", "Prenez votre selfie de personnage.", "Tire uma selfie do seu personagem.")
     });
     next.submittedCount = Object.keys(avatarsByPlayer).length;
     return round && next.submittedCount >= context.players.length
@@ -406,10 +410,10 @@ export const serverGame: ServerGame<BlickwinkelState, BlickwinkelInput, Blickwin
           ...state,
           stage: "finished",
           finishAt: null,
-          message: context.language === "en" ? "The group has spoken!" : "Die Gruppe hat entschieden!"
+          message: localized(context.language, "Die Gruppe hat entschieden!", "The group has spoken!", "¡El grupo ya decidió!", "Le groupe a voté !", "A galera decidiu!")
         }, "locked", context.now, {
           durationMs: roundPhaseDurations.lockedMs,
-          message: context.language === "en" ? "The group has spoken!" : "Die Gruppe hat entschieden!"
+          message: localized(context.language, "Die Gruppe hat entschieden!", "The group has spoken!", "¡El grupo ya decidió!", "Le groupe a voté !", "A galera decidiu!")
         });
       }
       return stageState(state, "countdown", context, countdownMs);
@@ -442,7 +446,7 @@ export const serverGame: ServerGame<BlickwinkelState, BlickwinkelInput, Blickwin
       avatarTargetByPlayer: avatarTargets(round, context.players),
       assignedPhotosByPlayer,
       showcaseIndex: 0,
-      message: context.language === "en" ? "Next task!" : "Die nächste Aufgabe wartet!"
+      message: localized(context.language, "Die nächste Aufgabe wartet!", "Next task!", "¡Siguiente reto!", "À vous pour le prochain défi !", "Próximo desafio!")
     }, "submit", context, submitMs[round.kind]);
   },
 
@@ -453,7 +457,7 @@ export const serverGame: ServerGame<BlickwinkelState, BlickwinkelInput, Blickwin
   buildScore(state, context): ScoreEntry[] {
     return Object.entries(state.totals)
       .filter(([, delta]) => delta > 0)
-      .map(([playerId, delta]) => ({ playerId, delta, reason: context.language === "en" ? "Perspectives" : "Blickwinkel" }));
+      .map(([playerId, delta]) => ({ playerId, delta, reason: localized(context.language, "Blickwinkel", "Perspectives", "Perspectivas", "Perspectives", "Perspectivas") }));
   },
 
   toPublicState(state, context) {

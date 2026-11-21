@@ -1,12 +1,12 @@
-import type { ControllerLayoutKey } from "@open-party-lab/game-core";
+import type { ControllerLayoutKey, SupportedLanguage } from "@open-party-lab/game-core";
 import { blickwinkelManifest } from "../manifest.js";
 import type { BlickwinkelControllerState } from "../protocol.js";
 
 interface ControllerContext {
   state: {
     connected?: boolean;
-    preferredLanguage?: "de" | "en";
-    room?: { language?: "de" | "en"; players?: Array<{ id: string; name: string; avatar?: string }> } | null;
+    preferredLanguage?: SupportedLanguage;
+    room?: { language?: SupportedLanguage; players?: Array<{ id: string; name: string; avatar?: string }> } | null;
     player?: { id: string } | null;
     game?: { phase?: string; roundNumber?: number; state?: unknown } | null;
   };

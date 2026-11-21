@@ -103,16 +103,48 @@ const adultRows: readonly QuestionRow[] = [
   ["Ü18", "Wer würde nach einer wilden Nacht den Türsteher zum Sonntagsbrunch einladen?", "Who would invite the bouncer to Sunday brunch after a wild night out?"]
 ];
 
+// Curated multilingual question starter pool. Index keys keep the original
+// round IDs stable while omitting prompts that have not yet been translated.
+const translatedStandard: Readonly<Record<number, readonly [string, string, string]>> = {
+  0: ["¿Quién probablemente olvidaría su propio cumpleaños?", "Qui oublierait probablement son propre anniversaire ?", "Quem provavelmente esqueceria o próprio aniversário?"],
+  1: ["¿Quién llegaría a casa con un aparato totalmente innecesario pero genial?", "Qui rentrerait avec un gadget complètement inutile mais génial ?", "Quem chegaria em casa com um gadget totalmente desnecessário, mas incrível?"],
+  2: ["¿A quién llamarían si necesitaran ayuda para mudarse de repente?", "Qui appelleriez-vous pour vous aider à déménager à la dernière minute ?", "Quem vocês chamariam se precisassem de ajuda para uma mudança de última hora?"],
+  3: ["¿Quién discutiría más tiempo con el GPS?", "Qui aurait la plus longue dispute avec son GPS ?", "Quem teria a discussão mais longa com o GPS?"],
+  4: ["¿Quién tendría un alijo secreto de bocadillos?", "Qui aurait une réserve secrète de snacks ?", "Quem teria um estoque secreto de petiscos?"],
+  5: ["¿Quién organizaría mejor una tarde libre inesperada?", "Qui organiserait le mieux un après-midi libre à l’improviste ?", "Quem aproveitaria melhor uma tarde livre inesperada?"],
+  8: ["¿Con quién viajarían una semana sin hacer planes?", "Avec qui partiriez-vous une semaine sans rien prévoir ?", "Com quem vocês viajariam por uma semana sem fazer planos?"],
+  9: ["¿Quién empacaría para un fin de semana como si durara un mes?", "Qui ferait sa valise pour un week-end comme s’il durait un mois ?", "Quem faria as malas para um fim de semana como se fosse passar um mês fora?"],
+  14: ["¿Quién haría un disfraz increíble con tres cajas de cartón?", "Qui créerait un costume incroyable avec trois cartons ?", "Quem faria uma fantasia incrível com três caixas de papelão?"],
+  15: ["¿Quién debería inventar una nueva festividad para el grupo?", "Qui devrait inventer une nouvelle fête pour le groupe ?", "Quem deveria inventar um novo feriado para a galera?"],
+  20: ["¿A quién elegirían primero para un equipo de escape room?", "Qui choisiriez-vous en premier pour une équipe d’escape game ?", "Quem vocês escolheriam primeiro para um time de escape room?"],
+  26: ["¿Quién notaría primero que alguien está pasando un mal día?", "Qui remarquerait en premier que quelqu’un ne va pas bien ?", "Quem perceberia primeiro que alguém não está bem?"]
+};
+const translatedAdult: Readonly<Record<number, readonly [string, string, string]>> = {
+  0: ["¿Quién llevaría un cepillo de dientes para la mañana siguiente a una primera cita?", "Qui emporterait une brosse à dents pour le lendemain dès le premier rendez-vous ?", "Quem levaria uma escova de dentes para a manhã seguinte já no primeiro encontro?"],
+  1: ["¿Quién tendría la excusa más convincente si sus padres encontraran un juguete sexual?", "Qui trouverait l’excuse la plus convaincante si ses parents découvraient un sextoy ?", "Quem teria a desculpa mais convincente se os pais encontrassem um brinquedo sexual?"],
+  2: ["¿Quién mandaría por error a su aventura un mensaje destinado a su mejor amiga?", "Qui enverrait par erreur à son plan cul un message destiné à sa meilleure amie ?", "Quem mandaria por engano para um caso uma mensagem que era para a melhor amiga?"],
+  3: ["¿Quién explicaría con más convicción un fetiche completamente absurdo?", "Qui expliquerait le plus sérieusement un fétichisme complètement absurde ?", "Quem explicaria com mais convicção um fetiche totalmente absurdo?"],
+  4: ["¿Quién prepararía el desayuno para todos sus compañeros después de una aventura de una noche?", "Qui préparerait le petit-déjeuner pour toute la colocation après une aventure d’un soir ?", "Quem faria café da manhã para a casa toda depois de um caso de uma noite?"],
+  6: ["¿Quién terminaría un intento incómodo de hablar sucio con un ataque de risa?", "Qui finirait une tentative gênante de parler cochonneries par un fou rire ?", "Quem encerraria uma tentativa constrangedora de falar sacanagem caindo na risada?"],
+  8: ["¿Quién terminaría presentándole a su ex a alguien mientras intentaba coquetear?", "Qui présenterait son ex à quelqu’un par erreur en essayant de draguer ?", "Quem acabaria apresentando o ex para alguém sem querer enquanto tentava paquerar?"],
+  9: ["¿Quién podría anunciar un paquete de condones como si fuera un producto de lujo?", "Qui pourrait vendre une boîte de préservatifs comme un produit de luxe ?", "Quem conseguiria anunciar uma camisinha como se fosse um produto de luxo?"]
+};
+
+function translated(index: number, language: SupportedLanguage, table: typeof translatedStandard): string | undefined {
+  const value = table[index];
+  if (!value) return undefined;
+  return language === "es" ? value[0] : language === "fr" ? value[1] : language === "pt-BR" ? value[2] : undefined;
+}
+
 export function getBlickwinkelQuestions(language: SupportedLanguage, includeAdult = false): BlickwinkelRound[] {
-  const standard: BlickwinkelRound[] = rows.map(([category, de, en], index) => ({
-    id: `blickwinkel-${index + 1}`,
-    kind: "pick",
-    category: localizeCategory(category, language),
-    prompt: language === "en" ? en : de
-  }));
+  const standard: BlickwinkelRound[] = rows.flatMap(([category, de, en], index) => {
+    const prompt = language === "en" ? en : language === "de" ? de : translated(index, language, translatedStandard);
+    return prompt ? [{ id: `blickwinkel-${index + 1}`, kind: "pick" as const, category: localizeCategory(category, language), prompt }] : [];
+  });
   if (!includeAdult) return standard;
-  return [...standard, ...adultRows.map(([category, de, en], index): BlickwinkelRound => ({
-    id: `blickwinkel-adult-${index + 1}`, kind: "pick", category: localizeCategory(category, language),
-    prompt: language === "en" ? en : de, adultOnly: true
-  }))];
+  const adult = adultRows.flatMap(([category, de, en], index) => {
+    const prompt = language === "en" ? en : language === "de" ? de : translated(index, language, translatedAdult);
+    return prompt ? [{ id: `blickwinkel-adult-${index + 1}`, kind: "pick" as const, category: localizeCategory(category, language), prompt, adultOnly: true }] : [];
+  });
+  return [...standard, ...adult];
 }
