@@ -4,7 +4,7 @@ import { blickwinkelManifest } from "../manifest.js";
 
 interface HostStateLike {
   game?: { phase?: string; roundNumber?: number; state?: unknown; updatedAt?: number } | null;
-  room?: { language?: SupportedLanguage } | null;
+  room?: { language?: SupportedLanguage; pausedBy?: unknown } | null;
 }
 interface HostRound { id: string; kind: "pick" | "text" | "photo" | "draw"; category: string; prompt: string; useOtherAvatar?: boolean; useOwnAvatar?: boolean; }
 interface HostEntry { id: string; label: string; text?: string; media?: string; votes?: number; authorName?: string; authorId?: string; }
@@ -48,6 +48,7 @@ const styleText = `
 .bw-vote-wait.is-vote,.bw-vote-wait.is-winner-scene,.bw-score-scene{height:100%;align-self:stretch}.bw-vote-grid.is-dense .bw-vote-text{font-size:clamp(13px,1.35vw,21px)}.bw-score-polaroid.is-gold,.bw-score-polaroid.is-silver,.bw-score-polaroid.is-bronze{animation-delay:calc(var(--i)*55ms - var(--scene-elapsed,0s)),calc(2.6s - var(--scene-elapsed,0s))}
 @media(max-height:760px){.bw-score-polaroids[data-rows="1"]{transform:translateY(16px)}.bw-vote-card{padding:6px}.bw-vote-name{font-size:clamp(10px,1vw,15px)}}@media(max-width:850px){.bw-vote-card{grid-template-columns:minmax(55px,27%) minmax(0,1fr)}.bw-vote-grid{gap:7px}.bw-score-caption{font-size:clamp(10px,1vw,15px)}}@media(prefers-reduced-motion:reduce){.bw-vote-card.is-winner,.bw-spark,.bw-coin,.bw-score-polaroid,.bw-score-polaroid.is-gold,.bw-score-polaroid.is-silver,.bw-score-polaroid.is-bronze{animation:none!important}.bw-score-polaroid.is-gold,.bw-score-polaroid.is-silver,.bw-score-polaroid.is-bronze{background:var(--medal)}}
 .bw-score-scene.has-awards{grid-template-rows:auto auto auto minmax(0,1fr)}.bw-score-award{font-size:clamp(15px,1.6vw,24px);font-weight:800;color:var(--ink);text-wrap:balance}.bw-score-gain{position:absolute;top:clamp(10px,1vw,16px);right:clamp(10px,1vw,16px);z-index:4;display:grid;place-items:center;min-width:1.9em;padding:.18em .3em;border-radius:10px;background:var(--yellow);color:var(--ink);box-shadow:0 4px 12px #35243a30;font-size:clamp(22px,2.6vw,36px);font-weight:950;font-variant-numeric:tabular-nums;animation:bw-gain .45s calc(var(--award-at,2s) - var(--scene-elapsed,0s)) cubic-bezier(.16,.8,.2,1) both}@keyframes bw-gain{from{opacity:0;transform:translateY(-12px) scale(.65)}65%{opacity:1;transform:translateY(0) scale(1.12)}to{opacity:1;transform:translateY(0) scale(1)}}@media(prefers-reduced-motion:reduce){.bw-score-gain{animation:none!important}}
+.bw-host.is-perf .bw-firework,.bw-host.is-perf .bw-coins{display:none}.bw-host.is-perf .bw-spark,.bw-host.is-perf .bw-coin{animation:none!important}
 `;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -90,7 +91,7 @@ function entryCard(entry: HostEntry, text: BlickwinkelHostText, index: number, a
   return card;
 }
 
-function voteCard(entry: HostEntry, avatar: string | undefined, text: BlickwinkelHostText, index: number, winner = false, points = 0): HTMLElement {
+function voteCard(entry: HostEntry, avatar: string | undefined, text: BlickwinkelHostText, index: number, winner = false, points = 0, performanceMode = false): HTMLElement {
   const media = safePhoto(entry.media);
   const card = el("article", `bw-vote-card${media ? " is-image" : ""}${winner ? " is-winner" : ""}`);
   card.style.setProperty("--i", String(index));
@@ -110,23 +111,25 @@ function voteCard(entry: HostEntry, avatar: string | undefined, text: Blickwinke
   }
   if (winner) {
     card.append(el("span", "bw-winner-seal", `${text.winner}${points > 0 ? ` · +${points}` : ""}`));
-    const firework = el("div", "bw-firework");
-    firework.setAttribute("aria-hidden", "true");
-    for (let spark = 0; spark < 14; spark += 1) {
-      const particle = el("i", "bw-spark");
-      const angle = spark * Math.PI * 2 / 14;
-      particle.style.setProperty("--x", `${Math.round(Math.cos(angle) * 100)}px`);
-      particle.style.setProperty("--y", `${Math.round(Math.sin(angle) * 76)}px`);
-      particle.style.setProperty("--spark-color", ["#f2bd4b", "#ec705d", "#559b8d", "#e5a9ba"][spark % 4]!);
-      particle.style.setProperty("--delay", `${spark % 4 * 45}ms`);
-      firework.append(particle);
+    if (!performanceMode) {
+      const firework = el("div", "bw-firework");
+      firework.setAttribute("aria-hidden", "true");
+      for (let spark = 0; spark < 14; spark += 1) {
+        const particle = el("i", "bw-spark");
+        const angle = spark * Math.PI * 2 / 14;
+        particle.style.setProperty("--x", `${Math.round(Math.cos(angle) * 100)}px`);
+        particle.style.setProperty("--y", `${Math.round(Math.sin(angle) * 76)}px`);
+        particle.style.setProperty("--spark-color", ["#f2bd4b", "#ec705d", "#559b8d", "#e5a9ba"][spark % 4]!);
+        particle.style.setProperty("--delay", `${spark % 4 * 45}ms`);
+        firework.append(particle);
+      }
+      card.append(firework);
     }
-    card.append(firework);
   }
   return card;
 }
 
-function voteGrid(state: Partial<HostGameState>, text: BlickwinkelHostText, reveal: boolean): HTMLElement {
+function voteGrid(state: Partial<HostGameState>, text: BlickwinkelHostText, reveal: boolean, performanceMode = false): HTMLElement {
   const entries = state.entries ?? [];
   const { columns, rows } = gridShape(entries.length);
   const grid = el("div", `bw-vote-grid${reveal ? " is-reveal" : ""}${rows >= 3 ? " is-dense" : ""}`);
@@ -136,7 +139,7 @@ function voteGrid(state: Partial<HostGameState>, text: BlickwinkelHostText, reve
   grid.style.setProperty("--vote-photo-size", entries.length >= 13 ? "64px" : entries.length >= 10 ? "78px" : entries.length >= 7 ? "92px" : entries.length >= 5 ? "108px" : "150px");
   const avatars = new Map((state.playerNames ?? []).map(({ id, avatar }) => [id, avatar]));
   entries.forEach((entry, index) => grid.append(voteCard(entry, avatars.get(entry.authorId ?? ""), text, index,
-    reveal && (state.winnerIds ?? []).includes(entry.id), state.roundScores?.[entry.authorId ?? ""] ?? 0)));
+    reveal && (state.winnerIds ?? []).includes(entry.id), state.roundScores?.[entry.authorId ?? ""] ?? 0, performanceMode)));
   return grid;
 }
 
@@ -144,7 +147,7 @@ function roundWinnerPlayers(state: Partial<HostGameState>): Set<string> {
   return new Set(Object.entries(state.roundScores ?? {}).filter(([, points]) => points > 0).map(([id]) => id));
 }
 
-function scoreboardNode(state: Partial<HostGameState>, text: BlickwinkelHostText, final = false): HTMLElement {
+function scoreboardNode(state: Partial<HostGameState>, text: BlickwinkelHostText, final = false, performanceMode = false): HTMLElement {
   const board = el("section", "bw-scoreboard bw-score-scene");
   board.append(el("p", "bw-kicker", final ? (text.finalScore) : (text.currentScore)),
     el("h1", undefined, final ? (text.finalTitle) : (text.currentTitle)));
@@ -182,18 +185,22 @@ function scoreboardNode(state: Partial<HostGameState>, text: BlickwinkelHostText
     if (roundWinners.has(player.id)) {
       const gain = state.roundScores?.[player.id] ?? 0;
       card.style.setProperty("--award-at", `${COIN_DELAY + (gain - 1) * COIN_STAGGER + COIN_DURATION}s`);
-      const coins = el("div", "bw-coins"); coins.setAttribute("aria-hidden", "true");
-      for (let coinIndex = 0; coinIndex < gain; coinIndex += 1) {
-        const coin = el("span", "bw-coin", "1");
-        coin.style.setProperty("--coin-i", String(coinIndex));
-        coin.style.setProperty("--coin-top", `${64 + coinIndex % 3 * 6}%`);
-        coin.style.setProperty("--coin-tilt", `${coinIndex % 2 ? -18 : 22}deg`);
-        coin.style.left = `${20 + (coinIndex + .5) / gain * 60}%`;
-        coins.append(coin);
-      }
       const award = el("strong", "bw-score-gain", `+${gain}`);
       award.setAttribute("aria-label", `${player.name}: +${gain} ${text.points(gain)}`);
-      card.append(coins, award);
+      if (!performanceMode) {
+        const coins = el("div", "bw-coins"); coins.setAttribute("aria-hidden", "true");
+        for (let coinIndex = 0; coinIndex < gain; coinIndex += 1) {
+          const coin = el("span", "bw-coin", "1");
+          coin.style.setProperty("--coin-i", String(coinIndex));
+          coin.style.setProperty("--coin-top", `${64 + coinIndex % 3 * 6}%`);
+          coin.style.setProperty("--coin-tilt", `${coinIndex % 2 ? -18 : 22}deg`);
+          coin.style.left = `${20 + (coinIndex + .5) / gain * 60}%`;
+          coins.append(coin);
+        }
+        card.append(coins, award);
+      } else {
+        card.append(award);
+      }
     }
     const caption = el("div", "bw-score-caption");
     caption.append(el("span", "bw-score-rank", `${index + 1}.`), el("strong", "bw-score-name", player.name),
@@ -243,6 +250,14 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
   let sceneStartedAt = 0;
   let audio: AudioContext | null = null;
   let ticker = 0;
+  let performanceMode = typeof document !== "undefined" && document.documentElement.getAttribute("data-opl-performance-mode") === "1";
+  const onPerformanceModeChange = (event: Event) => {
+    performanceMode = Boolean((event as CustomEvent<{ enabled?: boolean }>).detail?.enabled);
+    root.querySelector(".bw-host")?.classList.toggle("is-perf", performanceMode);
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("opl:performance-mode-change", onPerformanceModeChange);
+  }
   const activeTones = new Set<OscillatorNode>();
   const playCue = (key: string, cue: "answer" | "winner" | "coins" | "gallery" = "answer", coinCount = 0) => {
     if (key === lastCueKey) return;
@@ -310,7 +325,7 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
       activeTones.clear();
       lastCueKey = "";
     }
-    const shell = el("main", "bw-host");
+    const shell = el("main", `bw-host${performanceMode ? " is-perf" : ""}`);
     shell.style.setProperty("--scene-elapsed", `${(performance.now() - sceneStartedAt) / 1000}s`);
     const layout = el("div", "bw-shell");
     const top = el("header", "bw-top");
@@ -328,7 +343,7 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
         el("p", undefined, text.howTo));
       body.append(intro);
     } else if (stage === "finished") {
-      body.append(scoreboardNode(state, text, true));
+      body.append(scoreboardNode(state, text, true, performanceMode));
     } else if (stage === "showcase") {
       const entry = state.entries?.[state.showcaseIndex ?? 0];
       const presentation = el("section", "bw-presentation");
@@ -363,18 +378,18 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
       const wait = el("section", "bw-vote-wait is-vote");
       wait.append(el("p", "bw-kicker", text.yourVote),
         el("h1", undefined, text.whichWins));
-      wait.append(voteGrid(state, text, false), el("p", "bw-progress", `${state.submittedCount ?? 0} / ${state.playerNames?.length ?? 0} ${text.votes}`));
+      wait.append(voteGrid(state, text, false, performanceMode), el("p", "bw-progress", `${state.submittedCount ?? 0} / ${state.playerNames?.length ?? 0} ${text.votes}`));
       body.append(wait);
     } else if (stage === "winner") {
       const reveal = el("section", "bw-vote-wait is-winner-scene");
       const winnerCount = state.winnerIds?.length ?? 0;
       reveal.append(el("p", "bw-kicker", text.result),
         el("h1", undefined, winnerCount === 0 ? (text.noEntry) : winnerCount > 1 ? (text.winners) : (text.winningEntry)),
-        voteGrid(state, text, true));
+        voteGrid(state, text, true, performanceMode));
       body.append(reveal);
       if (winnerCount) playCue(`winner:${state.roundIndex}`, "winner");
     } else if (stage === "scoreboard") {
-      body.append(scoreboardNode(state, text));
+      body.append(scoreboardNode(state, text, false, performanceMode));
       if (roundWinnerPlayers(state).size) playCue(`scoreboard:${state.roundIndex}`, "coins", Math.max(0, ...Object.values(state.roundScores ?? {})));
     } else if (stage === "countdown") {
       const next = el("section", "bw-vote-wait");
@@ -410,6 +425,7 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
     root.replaceChildren(style, shell);
   };
   const updateClock = () => {
+    if (current?.room?.pausedBy) return;
     const state = current?.game?.state as Partial<HostGameState> | undefined;
     const node = root.querySelector<HTMLElement>(".bw-clock strong");
     const clock = root.querySelector<HTMLElement>(".bw-clock");
@@ -423,7 +439,20 @@ export function mountBlickwinkelHost(rootInput: unknown, source: HostGameStateSo
   const unsubscribe = typedSource.subscribe(draw);
   const initial = typedSource.getState(); if (initial) draw(initial);
   ticker = window.setInterval(updateClock, 250);
-  return () => { unsubscribe(); window.clearInterval(ticker); if (audio) void audio.close().catch(() => {}); root.replaceChildren(); root.className = ""; };
+  return () => {
+    unsubscribe();
+    window.clearInterval(ticker);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("opl:performance-mode-change", onPerformanceModeChange);
+    }
+    for (const tone of activeTones) {
+      try { tone.stop(); } catch {}
+    }
+    activeTones.clear();
+    if (audio) void audio.close().catch(() => {});
+    root.replaceChildren();
+    root.className = "";
+  };
 }
 
 export const hostGame = {

@@ -258,12 +258,26 @@ function toPublic(state: BlickwinkelState, context: ServerGameContext): Blickwin
     ...publicState
   } = state;
   const rounds = state.rounds.map((round, index) => index <= state.roundIndex ? round : { ...round, prompt: "" });
+  const omitPublicAvatars = state.stage === "avatar" || state.stage === "countdown";
+  const entries = state.stage === "submit"
+    ? []
+    : state.stage === "showcase"
+      ? state.entries.map((entry, index) => {
+        if (index === state.showcaseIndex) return entry;
+        const { media: _media, ...rest } = entry;
+        return rest;
+      })
+      : state.entries;
   return {
     ...publicState,
     rounds,
     finishAt: state.finishAt === null ? null : Date.now() + Math.max(0, state.finishAt - context.now),
-    entries: state.stage === "submit" ? [] : state.entries,
-    playerNames: context.players.map(({ id, name }) => ({ id, name, avatar: state.avatarsByPlayer[id] }))
+    entries,
+    playerNames: context.players.map(({ id, name }) => ({
+      id,
+      name,
+      ...(omitPublicAvatars ? {} : { avatar: state.avatarsByPlayer[id] })
+    }))
   };
 }
 
